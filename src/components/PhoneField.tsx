@@ -32,7 +32,7 @@ export default function PhoneField({
   const options = useMemo(() => {
     const list = COUNTRIES.map((item) => ({
       code: item.code,
-      label: `${flagOf(item.code)} ${countryName(item.code, locale)}`,
+      label: `${flagOf(item.code)} ${item.code} · ${countryName(item.code, locale)}`,
     }));
     list.sort((a, b) => a.label.localeCompare(b.label, locale));
     return list;

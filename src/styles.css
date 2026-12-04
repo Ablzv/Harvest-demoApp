@@ -1400,7 +1400,7 @@ input[type="search"]:focus,
 
 .phone-row {
   display: grid;
-  grid-template-columns: minmax(0, 0.85fr) auto minmax(0, 1.2fr);
+  grid-template-columns: minmax(0, 1.05fr) auto minmax(0, 1fr);
   align-items: stretch;
   gap: 8px;
 }

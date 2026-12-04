@@ -1,6 +1,17 @@
 import { useEffect, useRef } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import {
+  TILES,
+  TILES_ATTRIBUTION,
+  YANDEX_KEY,
+  hasYandexMap,
+  loadYandex,
+  withTimeout,
+  type YandexMapInstance,
+  type YandexPlacemark,
+} from "../lib/maps";
+import { useSettings } from "../lib/settings";
 
 export type Point = { lat: number; lng: number };
 
@@ -32,65 +43,145 @@ export default function LocationMap({
   onPick,
   onGeoError,
 }: LocationMapProps) {
+  const { theme } = useSettings();
   const holder = useRef<HTMLDivElement | null>(null);
-  const mapRef = useRef<L.Map | null>(null);
-  const markerRef = useRef<L.CircleMarker | null>(null);
+  const leafletMap = useRef<L.Map | null>(null);
+  const leafletMarker = useRef<L.CircleMarker | null>(null);
+  const leafletTiles = useRef<L.TileLayer | null>(null);
+  const yandexMap = useRef<YandexMapInstance | null>(null);
+  const yandexPlacemark = useRef<YandexPlacemark | null>(null);
+  const placed = useRef(false);
   const pickRef = useRef(onPick);
   const failRef = useRef(onGeoError);
+  const themeRef = useRef(theme);
 
   pickRef.current = onPick;
   failRef.current = onGeoError;
+  themeRef.current = theme;
 
   useEffect(() => {
     const element = holder.current;
-    if (!element || mapRef.current) return;
+    if (!element) return;
 
-    const map = L.map(element, {
-      center: TASHKENT,
-      zoom: 12,
-      scrollWheelZoom: false,
-    });
+    let stopped = false;
 
-    L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
-      maxZoom: 19,
-      attribution: '&copy; OpenStreetMap &copy; CARTO',
-    }).addTo(map);
+    const startLeaflet = () => {
+      if (stopped || leafletMap.current) return;
 
-    const marker = L.circleMarker(TASHKENT, {
-      radius: 9,
-      color: "#c6f24e",
-      weight: 2,
-      fillColor: "#c6f24e",
-      fillOpacity: 0.5,
-    });
+      const map = L.map(element, {
+        center: TASHKENT,
+        zoom: 12,
+        scrollWheelZoom: false,
+      });
 
-    map.on("click", (event: L.LeafletMouseEvent) => {
-      marker.setLatLng(event.latlng).addTo(map);
-      pickRef.current({ lat: event.latlng.lat, lng: event.latlng.lng });
-    });
+      const layer = L.tileLayer(TILES[themeRef.current], {
+        maxZoom: 19,
+        attribution: TILES_ATTRIBUTION,
+      }).addTo(map);
 
-    mapRef.current = map;
-    markerRef.current = marker;
+      const marker = L.circleMarker(TASHKENT, {
+        radius: 9,
+        color: "#c6f24e",
+        weight: 2,
+        fillColor: "#c6f24e",
+        fillOpacity: 0.5,
+      });
+
+      map.on("click", (event: L.LeafletMouseEvent) => {
+        marker.setLatLng(event.latlng).addTo(map);
+        pickRef.current({ lat: event.latlng.lat, lng: event.latlng.lng });
+      });
+
+      leafletMap.current = map;
+      leafletMarker.current = marker;
+      leafletTiles.current = layer;
+    };
+
+    const startYandex = async () => {
+      try {
+        const ymaps = await withTimeout(loadYandex(YANDEX_KEY), 8000);
+        if (stopped) return;
+
+        const map = new ymaps.Map(element, {
+          center: TASHKENT,
+          zoom: 12,
+          controls: ["zoomControl"],
+        });
+        const placemark = new ymaps.Placemark(
+          TASHKENT,
+          {},
+          { preset: "islands#darkGreenIcon" },
+        );
+
+        map.events.add("click", (event) => {
+          const coords = event.get("coords");
+          placemark.geometry.setCoordinates(coords);
+          if (!placed.current) {
+            map.geoObjects.add(placemark);
+            placed.current = true;
+          }
+          pickRef.current({ lat: coords[0], lng: coords[1] });
+        });
+
+        if (stopped) {
+          map.destroy();
+          return;
+        }
+
+        yandexMap.current = map;
+        yandexPlacemark.current = placemark;
+      } catch {
+        startLeaflet();
+      }
+    };
+
+    if (hasYandexMap) {
+      void startYandex();
+    } else {
+      startLeaflet();
+    }
 
     return () => {
-      map.remove();
-      mapRef.current = null;
-      markerRef.current = null;
+      stopped = true;
+      yandexMap.current?.destroy();
+      yandexMap.current = null;
+      yandexPlacemark.current = null;
+      leafletMap.current?.remove();
+      leafletMap.current = null;
+      leafletMarker.current = null;
+      leafletTiles.current = null;
+      placed.current = false;
     };
   }, []);
 
   useEffect(() => {
-    const map = mapRef.current;
-    const marker = markerRef.current;
-    if (!map || !marker || !point) return;
+    leafletTiles.current?.setUrl(TILES[theme]);
+  }, [theme]);
+
+  useEffect(() => {
+    if (!point) return;
+
+    const ymap = yandexMap.current;
+    const ymark = yandexPlacemark.current;
+    if (ymap && ymark) {
+      ymark.geometry.setCoordinates([point.lat, point.lng]);
+      if (!placed.current) {
+        ymap.geoObjects.add(ymark);
+        placed.current = true;
+      }
+      ymap.setCenter([point.lat, point.lng], 15);
+      return;
+    }
+
+    const map = leafletMap.current;
+    const marker = leafletMarker.current;
+    if (!map || !marker) return;
     marker.setLatLng([point.lat, point.lng]).addTo(map);
     map.panTo([point.lat, point.lng]);
   }, [point]);
 
   const locateMe = () => {
-    const map = mapRef.current;
-    const marker = markerRef.current;
-    if (!map || !marker || !navigator.geolocation) {
+    if (!navigator.geolocation) {
       failRef.current();
       return;
     }
@@ -101,8 +192,25 @@ export default function LocationMap({
           lat: position.coords.latitude,
           lng: position.coords.longitude,
         };
-        map.setView([next.lat, next.lng], 15);
-        marker.setLatLng([next.lat, next.lng]).addTo(map);
+
+        const ymap = yandexMap.current;
+        const ymark = yandexPlacemark.current;
+        if (ymap && ymark) {
+          ymark.geometry.setCoordinates([next.lat, next.lng]);
+          if (!placed.current) {
+            ymap.geoObjects.add(ymark);
+            placed.current = true;
+          }
+          ymap.setCenter([next.lat, next.lng], 15);
+        } else {
+          const map = leafletMap.current;
+          const marker = leafletMarker.current;
+          if (map && marker) {
+            map.setView([next.lat, next.lng], 15);
+            marker.setLatLng([next.lat, next.lng]).addTo(map);
+          }
+        }
+
         pickRef.current(next);
       },
       () => failRef.current(),

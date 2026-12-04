@@ -83,11 +83,11 @@ type PhotonFeature = {
   };
 };
 
-// Tanlangan nuqta uchun manzil matnini oladi (Photon, kalitsiz va CORS ochiq).
-const lookupAddress = async (point: Point): Promise<string> => {
+// Photon: ko'cha darajasidagi manzil (kalitsiz, CORS ochiq).
+const lookupPhoton = async (point: Point): Promise<string> => {
   const url = `https://photon.komoot.io/reverse?lat=${point.lat}&lon=${point.lng}&lang=default`;
   const response = await fetch(url);
-  if (!response.ok) throw new Error("geocode");
+  if (!response.ok) throw new Error("photon");
   const data = (await response.json()) as { features?: PhotonFeature[] };
   const props = data.features?.[0]?.properties ?? {};
   const street = [props.street ?? props.name, props.housenumber]
@@ -97,8 +97,42 @@ const lookupAddress = async (point: Point): Promise<string> => {
     Boolean,
   );
   const unique = [...new Set(parts)];
-  if (unique.length === 0) throw new Error("empty");
+  if (unique.length === 0) throw new Error("photon-empty");
   return unique.join(", ");
+};
+
+type BigDataCloud = {
+  city?: string;
+  locality?: string;
+  principalSubdivision?: string;
+  countryName?: string;
+};
+
+// Zaxira: shahar/tuman darajasidagi manzil (BigDataCloud, kalitsiz).
+const lookupBigDataCloud = async (
+  point: Point,
+  lang: string,
+): Promise<string> => {
+  const url = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${point.lat}&longitude=${point.lng}&localityLanguage=${lang}`;
+  const response = await fetch(url);
+  if (!response.ok) throw new Error("bigdatacloud");
+  const data = (await response.json()) as BigDataCloud;
+  const parts = [
+    data.locality ?? data.city,
+    data.principalSubdivision,
+    data.countryName,
+  ].filter(Boolean);
+  const unique = [...new Set(parts)];
+  if (unique.length === 0) throw new Error("bigdatacloud-empty");
+  return unique.join(", ");
+};
+
+const lookupAddress = async (point: Point, lang: string): Promise<string> => {
+  try {
+    return await lookupPhoton(point);
+  } catch {
+    return lookupBigDataCloud(point, lang);
+  }
 };
 
 export default function CartView({ onOrders, onMarket }: CartViewProps) {
@@ -127,7 +161,7 @@ export default function CartView({ onOrders, onMarket }: CartViewProps) {
     setLookup("busy");
 
     try {
-      const address = await lookupAddress(point);
+      const address = await lookupAddress(point, lang);
       if (lookupTicket.current !== ticket) return;
       setForm((current) => ({ ...current, address }));
       setLookup("idle");
