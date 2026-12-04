@@ -56,8 +56,12 @@ export type Dict = {
     remove: string;
     qty: string;
     formTitle: string;
+    farm: string;
+    produce: string;
     name: string;
     namePh: string;
+    card: string;
+    cardPh: string;
     phone: string;
     phonePh: string;
     address: string;
@@ -170,10 +174,14 @@ const uz: Dict = {
     checkout: "Buyurtmani tasdiqlash",
     remove: "O'chirish",
     qty: "Miqdor",
-    formTitle: "Yetkazish ma'lumotlari",
-    name: "Muassasa nomi",
-    namePh: "Masalan, «Osh» restorani",
-    phone: "Telefon",
+    formTitle: "Buyurtma ma'lumotlari",
+    farm: "Yaqin ferma",
+    produce: "Sabzavot yoki meva",
+    name: "Ism, familiya",
+    namePh: "Masalan, Doniyor Abdurazzoqov",
+    card: "Karta raqami",
+    cardPh: "8600 0000 0000 0000",
+    phone: "Telefon raqami",
     phonePh: "+998 90 123 45 67",
     address: "Manzil",
     addressPh: "Ko'cha, uy, kirish",
@@ -292,13 +300,17 @@ const ru: Dict = {
     checkout: "Оформить заказ",
     remove: "Удалить",
     qty: "Количество",
-    formTitle: "Данные для доставки",
-    name: "Название заведения",
-    namePh: "Например, ресторан «Ош»",
-    phone: "Телефон",
+    formTitle: "Данные заказа",
+    farm: "Ближайшая ферма",
+    produce: "Овощи или фрукты",
+    name: "Имя и фамилия",
+    namePh: "Например, Дониёр Абдураззоков",
+    card: "Номер карты",
+    cardPh: "8600 0000 0000 0000",
+    phone: "Номер телефона",
     phonePh: "+998 90 123 45 67",
     address: "Адрес",
-    addressPh: "Улица, дом, вход",
+    addressPh: "Улица, дом, подъезд",
     validation: "Пожалуйста, заполните все поля корректно.",
     confirm: "Заказать",
     backToCart: "Назад в корзину",
@@ -414,10 +426,14 @@ const en: Dict = {
     checkout: "Review order",
     remove: "Remove",
     qty: "Quantity",
-    formTitle: "Delivery details",
-    name: "Venue name",
-    namePh: "e.g. Osh restaurant",
-    phone: "Phone",
+    formTitle: "Order details",
+    farm: "Nearest farm",
+    produce: "Vegetable or fruit",
+    name: "First and last name",
+    namePh: "e.g. Doniyor Abdurazzoqov",
+    card: "Card number",
+    cardPh: "8600 0000 0000 0000",
+    phone: "Phone number",
     phonePh: "+998 90 123 45 67",
     address: "Address",
     addressPh: "Street, building, entrance",

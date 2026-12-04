@@ -909,6 +909,12 @@ input[type="search"]:focus,
   gap: 6px;
 }
 
+.field-note {
+  margin: 0;
+  color: var(--text-soft);
+  font-size: 0.76rem;
+}
+
 .form-error {
   margin: 0;
   color: var(--down);

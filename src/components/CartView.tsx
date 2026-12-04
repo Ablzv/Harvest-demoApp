@@ -1,5 +1,13 @@
 import { useState } from "react";
-import { IMAGES, farmById, formatNumber, productById } from "../lib/data";
+import {
+  FARMS,
+  IMAGES,
+  PRODUCTS,
+  farmById,
+  formatNumber,
+  productById,
+} from "../lib/data";
+import type { FarmId, ProductId } from "../lib/data";
 import { useSettings } from "../lib/settings";
 import { useStore } from "../lib/store";
 import type { Order } from "../lib/store";
@@ -12,6 +20,42 @@ type CartViewProps = {
 
 type Step = "cart" | "checkout" | "success";
 
+type Form = {
+  farm: FarmId;
+  produce: ProductId;
+  qty: number;
+  name: string;
+  card: string;
+  phone: string;
+  address: string;
+};
+
+// Mijoz o'ziga eng yaqin fermadan boshlaydi.
+const NEAREST_FARM = [...FARMS].sort((a, b) => a.distanceKm - b.distanceKm)[0];
+
+const START: Form = {
+  farm: NEAREST_FARM.id,
+  produce:
+    PRODUCTS.find((product) => product.farm === NEAREST_FARM.id)?.id ??
+    PRODUCTS[0].id,
+  qty: 1,
+  name: "",
+  card: "",
+  phone: "",
+  address: "",
+};
+
+const formatCard = (raw: string): string =>
+  raw
+    .replace(/\D/g, "")
+    .slice(0, 16)
+    .replace(/(\d{4})(?=\d)/g, "$1 ");
+
+const formatQty = (raw: string): number => {
+  const digits = raw.replace(/\D/g, "").slice(0, 2);
+  return digits ? Math.min(Number(digits), 99) : 0;
+};
+
 export default function CartView({ onOrders, onMarket }: CartViewProps) {
   const { dict } = useSettings();
   const { cart, setQty, remove, clear, totals, placeOrder, lastOrder, notify } =
@@ -19,24 +63,44 @@ export default function CartView({ onOrders, onMarket }: CartViewProps) {
 
   const [step, setStep] = useState<Step>("cart");
   const [windowIndex, setWindowIndex] = useState(0);
-  const [form, setForm] = useState({ name: "", phone: "", address: "" });
+  const [form, setForm] = useState<Form>(START);
   const [error, setError] = useState("");
   const [placed, setPlaced] = useState<Order | null>(null);
 
   const cartInfo = dict.cart;
   const order = placed ?? lastOrder;
+  const chosenPrice = productById(form.produce).price * form.qty;
 
   const submit = () => {
     const digits = form.phone.replace(/\D/g, "");
-    if (form.name.trim().length < 2 || digits.length < 9 || form.address.trim().length < 5) {
+    const card = form.card.replace(/\D/g, "");
+    if (
+      form.qty < 1 ||
+      form.qty > 99 ||
+      form.name.trim().length < 2 ||
+      card.length !== 16 ||
+      digits.length < 9 ||
+      form.address.trim().length < 5
+    ) {
       setError(cartInfo.validation);
       return;
     }
 
-    const created = placeOrder(windowIndex);
+    const created = placeOrder(
+      windowIndex,
+      { id: form.produce, qty: form.qty },
+      {
+        farm: form.farm,
+        produce: form.produce,
+        qty: form.qty,
+        name: form.name.trim(),
+        phone: form.phone.trim(),
+        address: form.address.trim(),
+      },
+    );
     setPlaced(created);
     setError("");
-    setForm({ name: "", phone: "", address: "" });
+    setForm({ ...START, farm: form.farm, produce: form.produce });
     setStep("success");
     notify(dict.toast.placed);
   };
@@ -50,6 +114,13 @@ export default function CartView({ onOrders, onMarket }: CartViewProps) {
           </span>
           <h1 className="success-title">{dict.success.title}</h1>
           <p className="view-lead">{dict.success.desc}</p>
+
+          {order.details ? (
+            <p className="order-note">
+              {dict.produce[order.details.produce].name} · {order.details.qty}{" "}
+              {cartInfo.kg} · {farmById(order.details.farm).name}
+            </p>
+          ) : null}
 
           <div className="success-grid">
             <div className="success-cell">
@@ -125,6 +196,68 @@ export default function CartView({ onOrders, onMarket }: CartViewProps) {
       <div className="cart-layout">
         {step === "checkout" ? (
           <div className="form">
+            <label className="select">
+              <span className="search-label">{cartInfo.farm}</span>
+              <select
+                value={form.farm}
+                onChange={(event) => {
+                  const farm = event.target.value as FarmId;
+                  const first = PRODUCTS.find((product) => product.farm === farm);
+                  setForm({
+                    ...form,
+                    farm,
+                    produce: first ? first.id : form.produce,
+                  });
+                }}
+              >
+                {FARMS.map((farm) => (
+                  <option key={farm.id} value={farm.id}>
+                    {farm.name} · {farm.distanceKm} km
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="select">
+              <span className="search-label">{cartInfo.produce}</span>
+              <select
+                value={form.produce}
+                onChange={(event) => {
+                  const produce = event.target.value as ProductId;
+                  setForm({
+                    ...form,
+                    produce,
+                    farm: productById(produce).farm,
+                  });
+                }}
+              >
+                {PRODUCTS.map((product) => (
+                  <option key={product.id} value={product.id}>
+                    {dict.produce[product.id].name} ·{" "}
+                    {farmById(product.farm).name}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="field">
+              <span className="search-label">{cartInfo.qty}</span>
+              <input
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={99}
+                value={form.qty === 0 ? "" : form.qty}
+                onChange={(event) =>
+                  setForm({ ...form, qty: formatQty(event.target.value) })
+                }
+              />
+              <span className="field-note">
+                {formatNumber(chosenPrice)} {cartInfo.sum} · {form.qty}{" "}
+                {cartInfo.kg}
+              </span>
+            </label>
+
             <label className="field">
               <span className="search-label">{cartInfo.name}</span>
               <input
@@ -133,6 +266,20 @@ export default function CartView({ onOrders, onMarket }: CartViewProps) {
                 onChange={(event) => setForm({ ...form, name: event.target.value })}
               />
             </label>
+
+            <label className="field">
+              <span className="search-label">{cartInfo.card}</span>
+              <input
+                value={form.card}
+                placeholder={cartInfo.cardPh}
+                inputMode="numeric"
+                autoComplete="cc-number"
+                onChange={(event) =>
+                  setForm({ ...form, card: formatCard(event.target.value) })
+                }
+              />
+            </label>
+
             <label className="field">
               <span className="search-label">{cartInfo.phone}</span>
               <input
@@ -142,12 +289,15 @@ export default function CartView({ onOrders, onMarket }: CartViewProps) {
                 onChange={(event) => setForm({ ...form, phone: event.target.value })}
               />
             </label>
+
             <label className="field">
               <span className="search-label">{cartInfo.address}</span>
               <input
                 value={form.address}
                 placeholder={cartInfo.addressPh}
-                onChange={(event) => setForm({ ...form, address: event.target.value })}
+                onChange={(event) =>
+                  setForm({ ...form, address: event.target.value })
+                }
               />
             </label>
 
@@ -231,15 +381,21 @@ export default function CartView({ onOrders, onMarket }: CartViewProps) {
 
           <div className="summary-row">
             <span>{cartInfo.subtotal}</span>
-            <span>{formatNumber(totals.subtotal)} {cartInfo.sum}</span>
+            <span>
+              {formatNumber(totals.subtotal)} {cartInfo.sum}
+            </span>
           </div>
           <div className="summary-row">
             <span>{cartInfo.commission}</span>
-            <span>{formatNumber(totals.commission)} {cartInfo.sum}</span>
+            <span>
+              {formatNumber(totals.commission)} {cartInfo.sum}
+            </span>
           </div>
           <div className="summary-row is-total">
             <span>{cartInfo.total}</span>
-            <span>{formatNumber(totals.total)} {cartInfo.sum}</span>
+            <span>
+              {formatNumber(totals.total)} {cartInfo.sum}
+            </span>
           </div>
 
           <button

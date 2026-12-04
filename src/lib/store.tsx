@@ -9,7 +9,16 @@ import {
 } from "react";
 import type { ReactNode } from "react";
 import { cartCount, totalsFor } from "./data";
-import type { CartLine, ProductId } from "./data";
+import type { CartLine, FarmId, ProductId } from "./data";
+
+export type OrderDetails = {
+  farm: FarmId;
+  produce: ProductId;
+  qty: number;
+  name: string;
+  phone: string;
+  address: string;
+};
 
 export type Order = {
   id: string;
@@ -20,6 +29,7 @@ export type Order = {
   total: number;
   window: number;
   status: number;
+  details?: OrderDetails;
 };
 
 type StoreValue = {
@@ -35,7 +45,11 @@ type StoreValue = {
   remove: (id: ProductId) => void;
   clear: () => void;
   qtyOf: (id: ProductId) => number;
-  placeOrder: (windowIndex: number) => Order;
+  placeOrder: (
+    windowIndex: number,
+    selection?: { id: ProductId; qty: number },
+    details?: OrderDetails,
+  ) => Order;
 };
 
 const StoreContext = createContext<StoreValue | null>(null);
@@ -127,12 +141,25 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   );
 
   const placeOrder = useCallback(
-    (windowIndex: number) => {
-      const totals = totalsFor(cart);
+    (
+      windowIndex: number,
+      selection?: { id: ProductId; qty: number },
+      details?: OrderDetails,
+    ) => {
+      // Mijoz tanlagan mahsulot va miqdor savatga shu yerda qo'shiladi.
+      const lines = selection
+        ? cart.some((line) => line.id === selection.id)
+          ? cart.map((line) =>
+              line.id === selection.id ? { ...line, qty: selection.qty } : { ...line },
+            )
+          : [...cart, { id: selection.id, qty: selection.qty }]
+        : cart.map((line) => ({ ...line }));
+      const totals = totalsFor(lines);
       const order: Order = {
         id: makeOrderId(orders.length),
         createdAt: Date.now(),
-        lines: cart.map((line) => ({ ...line })),
+        lines,
+        details,
         subtotal: totals.subtotal,
         commission: totals.commission,
         total: totals.total,
