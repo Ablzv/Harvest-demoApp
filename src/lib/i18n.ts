@@ -66,6 +66,13 @@ export type Dict = {
     phonePh: string;
     address: string;
     addressPh: string;
+    country: string;
+    mapTitle: string;
+    mapHint: string;
+    locate: string;
+    mapOpen: string;
+    lookup: string;
+    geoError: string;
     validation: string;
     confirm: string;
     backToCart: string;
@@ -185,6 +192,14 @@ const uz: Dict = {
     phonePh: "+998 90 123 45 67",
     address: "Manzil",
     addressPh: "Ko'cha, uy, kirish",
+    country: "Davlat",
+    mapTitle: "Manzilni xaritada belgilang",
+    mapHint:
+      "Xaritaga bosing — manzil o'zi to'ldiriladi. Kvartira yoki kirishni qo'shib qo'yishingiz mumkin.",
+    locate: "Mening joylashuvim",
+    mapOpen: "Yandex Maps'da ochish",
+    lookup: "Manzil qidirilmoqda…",
+    geoError: "Manzilni aniqlab bo'lmadi — qo'lda yozing.",
     validation: "Iltimos, barcha maydonlarni to'g'ri to'ldiring.",
     confirm: "Buyurtma berish",
     backToCart: "Savatga qaytish",
@@ -311,6 +326,14 @@ const ru: Dict = {
     phonePh: "+998 90 123 45 67",
     address: "Адрес",
     addressPh: "Улица, дом, подъезд",
+    country: "Страна",
+    mapTitle: "Отметьте адрес на карте",
+    mapHint:
+      "Нажмите на карту — адрес заполнится сам. Квартиру или подъезд можно дописать.",
+    locate: "Моё местоположение",
+    mapOpen: "Открыть в Яндекс Картах",
+    lookup: "Ищем адрес…",
+    geoError: "Не удалось определить адрес — впишите его вручную.",
     validation: "Пожалуйста, заполните все поля корректно.",
     confirm: "Заказать",
     backToCart: "Назад в корзину",
@@ -437,6 +460,14 @@ const en: Dict = {
     phonePh: "+998 90 123 45 67",
     address: "Address",
     addressPh: "Street, building, entrance",
+    country: "Country",
+    mapTitle: "Pin your address on the map",
+    mapHint:
+      "Tap the map — the address fills itself. Add the flat or entrance yourself.",
+    locate: "My location",
+    mapOpen: "Open in Yandex Maps",
+    lookup: "Looking up the address…",
+    geoError: "Could not look up the address — type it manually.",
     validation: "Please fill in every field correctly.",
     confirm: "Place order",
     backToCart: "Back to cart",

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   FARMS,
   IMAGES,
@@ -11,6 +11,15 @@ import type { FarmId, ProductId } from "../lib/data";
 import { useSettings } from "../lib/settings";
 import { useStore } from "../lib/store";
 import type { Order } from "../lib/store";
+import {
+  countryOrDefault,
+  fullPhone,
+  isPhoneComplete,
+  nationalDigits,
+} from "../lib/phone";
+import LocationMap from "./LocationMap";
+import type { Point } from "./LocationMap";
+import PhoneField from "./PhoneField";
 import Quantity from "./Quantity";
 
 type CartViewProps = {
@@ -26,8 +35,10 @@ type Form = {
   qty: number;
   name: string;
   card: string;
+  country: string;
   phone: string;
   address: string;
+  point: Point | null;
 };
 
 // Mijoz o'ziga eng yaqin fermadan boshlaydi.
@@ -41,8 +52,10 @@ const START: Form = {
   qty: 1,
   name: "",
   card: "",
+  country: "UZ",
   phone: "",
   address: "",
+  point: null,
 };
 
 const formatCard = (raw: string): string =>
@@ -56,8 +69,40 @@ const formatQty = (raw: string): number => {
   return digits ? Math.min(Number(digits), 99) : 0;
 };
 
+const coordText = (point: Point): string =>
+  `${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`;
+
+type PhotonFeature = {
+  properties?: {
+    name?: string;
+    street?: string;
+    housenumber?: string;
+    locality?: string;
+    district?: string;
+    city?: string;
+  };
+};
+
+// Tanlangan nuqta uchun manzil matnini oladi (Photon, kalitsiz va CORS ochiq).
+const lookupAddress = async (point: Point): Promise<string> => {
+  const url = `https://photon.komoot.io/reverse?lat=${point.lat}&lon=${point.lng}&lang=default`;
+  const response = await fetch(url);
+  if (!response.ok) throw new Error("geocode");
+  const data = (await response.json()) as { features?: PhotonFeature[] };
+  const props = data.features?.[0]?.properties ?? {};
+  const street = [props.street ?? props.name, props.housenumber]
+    .filter(Boolean)
+    .join(" ");
+  const parts = [street, props.locality, props.city ?? props.district].filter(
+    Boolean,
+  );
+  const unique = [...new Set(parts)];
+  if (unique.length === 0) throw new Error("empty");
+  return unique.join(", ");
+};
+
 export default function CartView({ onOrders, onMarket }: CartViewProps) {
-  const { dict } = useSettings();
+  const { dict, lang } = useSettings();
   const { cart, setQty, remove, clear, totals, placeOrder, lastOrder, notify } =
     useStore();
 
@@ -66,20 +111,41 @@ export default function CartView({ onOrders, onMarket }: CartViewProps) {
   const [form, setForm] = useState<Form>(START);
   const [error, setError] = useState("");
   const [placed, setPlaced] = useState<Order | null>(null);
+  const [lookup, setLookup] = useState<"idle" | "busy" | "error">("idle");
+  const lookupTicket = useRef(0);
 
   const cartInfo = dict.cart;
   const order = placed ?? lastOrder;
   const chosenPrice = productById(form.produce).price * form.qty;
+  const country = countryOrDefault(form.country);
+  const phoneDigits = nationalDigits(form.phone, country);
+
+  const pickPoint = async (point: Point) => {
+    const ticket = lookupTicket.current + 1;
+    lookupTicket.current = ticket;
+    setForm((current) => ({ ...current, point }));
+    setLookup("busy");
+
+    try {
+      const address = await lookupAddress(point);
+      if (lookupTicket.current !== ticket) return;
+      setForm((current) => ({ ...current, address }));
+      setLookup("idle");
+    } catch {
+      if (lookupTicket.current !== ticket) return;
+      setForm((current) => ({ ...current, address: coordText(point) }));
+      setLookup("error");
+    }
+  };
 
   const submit = () => {
-    const digits = form.phone.replace(/\D/g, "");
     const card = form.card.replace(/\D/g, "");
     if (
       form.qty < 1 ||
       form.qty > 99 ||
       form.name.trim().length < 2 ||
       card.length !== 16 ||
-      digits.length < 9 ||
+      !isPhoneComplete(phoneDigits, country) ||
       form.address.trim().length < 5
     ) {
       setError(cartInfo.validation);
@@ -94,12 +160,14 @@ export default function CartView({ onOrders, onMarket }: CartViewProps) {
         produce: form.produce,
         qty: form.qty,
         name: form.name.trim(),
-        phone: form.phone.trim(),
+        phone: fullPhone(phoneDigits, country),
         address: form.address.trim(),
+        coords: form.point ?? undefined,
       },
     );
     setPlaced(created);
     setError("");
+    setLookup("idle");
     setForm({ ...START, farm: form.farm, produce: form.produce });
     setStep("success");
     notify(dict.toast.placed);
@@ -119,6 +187,8 @@ export default function CartView({ onOrders, onMarket }: CartViewProps) {
             <p className="order-note">
               {dict.produce[order.details.produce].name} · {order.details.qty}{" "}
               {cartInfo.kg} · {farmById(order.details.farm).name}
+              <br />
+              {order.details.phone} · {order.details.address}
             </p>
           ) : null}
 
@@ -280,26 +350,45 @@ export default function CartView({ onOrders, onMarket }: CartViewProps) {
               />
             </label>
 
-            <label className="field">
-              <span className="search-label">{cartInfo.phone}</span>
-              <input
-                value={form.phone}
-                placeholder={cartInfo.phonePh}
-                inputMode="tel"
-                onChange={(event) => setForm({ ...form, phone: event.target.value })}
-              />
-            </label>
+            <PhoneField
+              label={cartInfo.phone}
+              locale={lang}
+              countryCode={form.country}
+              digits={form.phone}
+              onCountry={(code) =>
+                setForm({
+                  ...form,
+                  country: code,
+                  phone: nationalDigits(form.phone, countryOrDefault(code)),
+                })
+              }
+              onChange={(digits) => setForm({ ...form, phone: digits })}
+            />
 
-            <label className="field">
-              <span className="search-label">{cartInfo.address}</span>
-              <input
-                value={form.address}
-                placeholder={cartInfo.addressPh}
-                onChange={(event) =>
-                  setForm({ ...form, address: event.target.value })
-                }
+            <div className="map-block">
+              <LocationMap
+                point={form.point}
+                label={cartInfo.mapTitle}
+                hint={cartInfo.mapHint}
+                locate={cartInfo.locate}
+                open={cartInfo.mapOpen}
+                busy={lookup === "busy"}
+                busyLabel={cartInfo.lookup}
+                geoError={lookup === "error" ? cartInfo.geoError : ""}
+                onPick={pickPoint}
+                onGeoError={() => setLookup("error")}
               />
-            </label>
+              <label className="field">
+                <span className="search-label">{cartInfo.address}</span>
+                <input
+                  value={form.address}
+                  placeholder={cartInfo.addressPh}
+                  onChange={(event) =>
+                    setForm({ ...form, address: event.target.value })
+                  }
+                />
+              </label>
+            </div>
 
             <div className="window-picker">
               <span className="search-label">{cartInfo.window}</span>

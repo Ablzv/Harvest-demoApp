@@ -1391,3 +1391,172 @@ input[type="search"]:focus,
     transition-duration: 0.01ms !important;
   }
 }
+/* ---------- phone ---------- */
+
+.phone {
+  display: grid;
+  gap: 6px;
+}
+
+.phone-row {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) auto minmax(0, 1.2fr);
+  align-items: stretch;
+  gap: 8px;
+}
+
+.phone-country {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 0 6px 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card-2);
+  transition: border-color 0.3s ease, background-color 0.3s ease;
+}
+
+.phone-country::after {
+  content: "▾";
+  color: var(--dim);
+  font-size: 0.7rem;
+  padding-left: 4px;
+}
+
+.phone-country select {
+  width: 100%;
+  min-width: 0;
+  padding: 12px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.88rem;
+  appearance: none;
+  cursor: pointer;
+  outline: none;
+  text-overflow: ellipsis;
+}
+
+.phone-country:focus-within {
+  border-color: rgba(var(--lime-rgb), 0.55);
+  background: var(--card-1);
+}
+
+.phone-code {
+  display: flex;
+  align-items: center;
+  padding: 12px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card-2);
+  color: var(--lime);
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.phone-input {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+  transition: border-color 0.3s ease, background-color 0.3s ease;
+}
+
+.phone-input::placeholder {
+  color: var(--dim);
+}
+
+.phone-input:focus {
+  border-color: rgba(var(--lime-rgb), 0.55);
+  background: var(--card-1);
+}
+
+/* ---------- map ---------- */
+
+.map-block {
+  display: grid;
+  gap: 10px;
+}
+
+.map-shell {
+  position: relative;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+
+.map-canvas {
+  height: 220px;
+  background: var(--card-2);
+}
+
+.map-canvas.leaflet-container {
+  background: var(--card-2);
+  font: inherit;
+  color: var(--text);
+}
+
+.map-canvas .leaflet-control-attribution {
+  background: rgba(10, 16, 8, 0.65);
+  color: var(--dim);
+  font-size: 0.58rem;
+}
+
+.map-canvas .leaflet-control-attribution a {
+  color: var(--text-soft);
+}
+
+.map-locate {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 500;
+  padding: 8px 12px;
+  border: 1px solid rgba(var(--lime-rgb), 0.4);
+  border-radius: 999px;
+  background: var(--card-1);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.74rem;
+  cursor: pointer;
+  transition: border-color 0.3s ease;
+}
+
+.map-locate:hover {
+  border-color: rgba(var(--lime-rgb), 0.75);
+}
+
+.map-foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.map-link {
+  color: var(--lime);
+  font-size: 0.74rem;
+  text-decoration: none;
+}
+
+.map-link:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 640px) {
+  .phone-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .phone-country {
+    grid-column: 1 / -1;
+  }
+}

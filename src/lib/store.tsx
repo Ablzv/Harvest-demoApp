@@ -18,6 +18,7 @@ export type OrderDetails = {
   name: string;
   phone: string;
   address: string;
+  coords?: { lat: number; lng: number };
 };
 
 export type Order = {
